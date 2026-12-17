@@ -24,8 +24,7 @@ export function consoleTask(parent,task,audio,send) {
   let result=null,submitted=false,finishedAt=0;
   function finish(code) {
     result=code;finishedAt=performance.now();
-    audio.play('success');
-    display.textContent='✓  조정 완료';
+    display.textContent='조정값 확인 중';
     status.textContent='결과 전송 중';
     board.inert=true;
   }

@@ -64,7 +64,7 @@ export class Game {
       role:enemies.includes(p)?'sab':'crew', isolated:false, ready:false,
       x:spawn.x+Math.cos(i*2.4)*60, y:spawn.y+Math.sin(i*2.4)*60,
       dx:0,dy:0,inputAge:1,report:true,tasks:shuffle(taskRooms.map(r=>r.id)).slice(0,4),
-      task:null, supplies:false, missions:0,lastRoom:'assembly', actionAt:0, lastChat:-Infinity,
+      task:null, completion:null, supplies:false, missions:0,lastRoom:'assembly', actionAt:0, lastChat:-Infinity,
     }));
     this.log('시설 가동 시작','assembly');
   }
@@ -270,7 +270,9 @@ export class Game {
     if(a.type==='carry' && station?.id==='backup' && p.supplies) {
       p.supplies=false;
       if(p.role==='crew') {
+        const before=this.power;
         this.recover(10);
+        p.completion={id:crypto.randomUUID(),target:station.id,gain:this.power-before,elapsed:this.elapsed};
         p.missions++;
         this.log('비상 배터리 인계 완료','backup');
       }
@@ -294,7 +296,10 @@ export class Game {
     p.task=null;
     const s=stations[t.target];
     const valid=Array.isArray(a.code) && a.code.length===t.code.length && t.code.every((value,i)=>a.code[i]===value);
-    if(!valid || p.role!=='crew') return;
+    if(!valid) return;
+    const before=this.power;
+    p.completion={id:t.id,target:t.target,gain:0,elapsed:this.elapsed};
+    if(p.role!=='crew') return;
     const assigned=p.tasks.includes(t.target);
     const urgent=this.lastEvent?.area===t.target;
     const key=`${p.id}/${t.target}`;
@@ -305,6 +310,7 @@ export class Game {
       p.missions++;
       this.log('시설 점검 완료',s.id);
     }
+    p.completion.gain=this.power-before;
     if(urgent) {
       this.effects[this.lastEvent.key]=0;
       this.lastEvent=null;
@@ -347,7 +353,7 @@ export class Game {
     return {
       phase:this.phase,round:this.round,host:this.host,settings:this.settings,players,canStart:this.canStart(),
       paused:!!this.paused,meetingAvailable:this.elapsed>=this.meetingCooldown,
-      self:{id,role:self.role,task:self.task,tasks:self.tasks,supplies:self.supplies,report:self.report,
+      self:{id,role:self.role,task:self.task,tasks:self.tasks,completion:self.completion,supplies:self.supplies,report:self.report,
         allies:self.role==='sab'?all.filter(p=>p.role==='sab').map(p=>p.id):[],isolated:!!self.isolated},
       power:this.power,time:this.remaining,elapsed:this.elapsed,blackout:this.blackout,closed:this.closed,range,
       priority:this.priority,event:this.lastEvent,cd:Math.max(0,this.sabotageCooldown-this.elapsed)||0,

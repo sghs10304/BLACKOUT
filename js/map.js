@@ -30,6 +30,7 @@ function carve(x,y,w,h) {
   for(let row=y;row<y+h;row++) floor.fill(1,row*COLS+x,row*COLS+x+w);
 }
 for(const path of corridors) carve(...path);
+const passageTiles=floor.slice();
 for(const room of rooms) {
   const [x,y,w,h]=room.box;
   carve(x,y,w,h);
@@ -49,14 +50,51 @@ for(const room of rooms) {
   }
   room.x=(x+w/2)*TILE;
   room.y=(y+h/2)*TILE;
-  // Physical footprint of the rear workbench. Keep incoming routes clear.
-  const offset={main:2,control:-2,lab:-3,cargo:2,backup:0,lounge:-1}[room.id]||0;
-  const width=room.id==='assembly'?4:3;
-  const left=Math.floor(x+(w-width)/2)+offset;
-  room.bench={x:left*TILE,y:(y+1)*TILE,w:width*TILE,h:2*TILE};
-  for(let row=y;row<y+3;row++) floor.fill(0,row*COLS+left,row*COLS+left+width);
 }
+
+// Reserve authored corridors and the first two tiles of every room entrance.
+for(const {box:[x,y,w,h]} of rooms) {
+  for(let column=x;column<x+w;column++) {
+    if(openTile(column,y-1) && openTile(column,y)) protect(column,y,0,1);
+    if(openTile(column,y+h) && openTile(column,y+h-1)) protect(column,y+h-1,0,-1);
+  }
+  for(let row=y;row<y+h;row++) {
+    if(openTile(x-1,row) && openTile(x,row)) protect(x,row,1,0);
+    if(openTile(x+w,row) && openTile(x+w-1,row)) protect(x+w-1,row,-1,0);
+  }
+}
+function protect(x,y,dx,dy) {
+  for(let depth=0;depth<2;depth++) passageTiles[(y+dy*depth)*COLS+x+dx*depth]=1;
+}
+export const isPassage=(x,y)=>passageTiles[y*COLS+x]===1;
 export const doors=[{x:18,y:19,a:18,b:20},{x:41,y:19,a:41,b:20}];
+
+function place(room,width,height,preferBottom=false) {
+  const [x,y,w,h]=room.box;
+  const rows=preferBottom?[y+h-height-1,y+1,y+h-height-2]:[y+1,y+2,y+h-height-1];
+  const columns=Array.from({length:w-width-1},(_,i)=>x+1+i);
+  columns.sort((a,b)=>Math.abs(a+width/2-(x+w/2))-Math.abs(b+width/2-(x+w/2)));
+  for(const top of rows) for(const left of columns) {
+    let fits=true;
+    for(let row=top;row<top+height;row++) for(let col=left;col<left+width;col++) {
+      if(!openTile(col,row)||isPassage(col,row)||Math.hypot((col+.5)*TILE-room.x,(row+.5)*TILE-room.y)<41) fits=false;
+    }
+    // The operator must have a clear approach on the front of the console.
+    for(let col=left;col<left+width;col++) if(!openTile(col,top+height)) fits=false;
+    if(!fits) continue;
+    for(let row=top;row<top+height;row++) floor.fill(0,row*COLS+left,row*COLS+left+width);
+    return {x:left*TILE,y:top*TILE,w:width*TILE,h:height*TILE};
+  }
+}
+const furnishingTypes={
+  aux:'shelf',cool:'samples',comms:'locker',lab:'sink',main:'cart',assembly:'bench',
+  control:'locker',cargo:'shelf',battery:'cart',lounge:'bench',security:'sink',backup:'samples',
+};
+for(const room of rooms) {
+  room.bench=place(room,3,2)||place(room,2,1);
+  room.furniture=place(room,2,1,true);
+  if(room.furniture) room.furniture.kind=furnishingTypes[room.id];
+}
 export function openTile(x,y,closed=false) {
   return x>=0 && x<COLS && y>=0 && y<ROWS && floor[y*COLS+x]===1 &&
     !(closed && doors.some(d=>x>=d.x && x<=d.a && y>=d.y && y<=d.b));
@@ -83,6 +121,12 @@ export function roomAt(x,y) {
   return rooms.find(r=>{ const [a,b,w,h]=r.box; return x>=a*TILE && y>=b*TILE && x<(a+w)*TILE && y<(b+h)*TILE; });
 }
 export const spawn = rooms.find(r=>r.id==='assembly');
-export const stationAt = (p,closed) => rooms.find(r=>(Math.hypot(r.x-p.x,r.y-p.y)<68 || Math.hypot(r.bench.x+r.bench.w/2-p.x,r.bench.y+r.bench.h-p.y)<55) && trace(p.x,p.y,r.x,r.y,closed)[2]);
+export const stationAt = (p,closed) => rooms.find(r=>{
+  const {x,y,w,h}=r.bench;
+  const target={x:x+w/2,y:y+h+8};
+  const nearConsole=Math.hypot(target.x-p.x,target.y-p.y)<54 && trace(p.x,p.y,target.x,target.y,closed)[2];
+  return roomAt(p.x,p.y)?.id===r.id &&
+    (nearConsole || Math.hypot(r.x-p.x,r.y-p.y)<68 && trace(p.x,p.y,r.x,r.y,closed)[2]);
+});
 export const vision = power => power>75?185:power>50?157:power>25?130:power>0?103:78;
 export const sight = s => vision(s.power)+(s.priority==='light' && s.power>0?20:0);

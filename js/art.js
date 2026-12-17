@@ -64,15 +64,14 @@ function stripe(x,y,width,height,color) {
   paint.fillStyle=color;paint.fillRect(x,y,width,height);
 }
 
-function labRoom(room,index) {
+function labRoom(room) {
   const [x,y,w,h]=room.box.map(n=>n*TILE);
-  const accent=['#ffb557','#62d5ed','#c2a6ed','#69d9a0','#ff9359','#75cde5',
-    '#68e4bd','#d3ad75','#9ddd6d','#f5b98c','#9eb8f9','#ff866f'][index];
+  const accent=room.color;
   paint.save();
   paint.translate(x,y);
-  panel(0,0,w,h,10,'#8397a3',null);
-  panel(8,8,w-16,h-16,16,'#aabec7','#556e81',3);
-  panel(15,15,w-30,h-30,15,accent+'29','#e3f5f572',2);
+  panel(0,0,w,h,10,'#8d9c9d',null);
+  panel(8,8,w-16,h-16,16,'#b2bcba','#556e81',3);
+  panel(15,15,w-30,h-30,15,accent+'29','#f1f4e579',2);
   // Broad enamel panels and inlaid perimeter rails.
   for(let i=54;i<h-30;i+=62) {
     stripe(18,i,w-36,1,'#425a7330');
@@ -115,18 +114,64 @@ function labRoom(room,index) {
     }
   }
 
-  const radius=room.id==='assembly'?67:42;
-  paint.beginPath();paint.arc(center,mid,radius,0,Math.PI*2);
-  paint.lineWidth=5;paint.strokeStyle='#55748967';paint.stroke();
-  paint.setLineDash([13,9]);paint.lineWidth=2;paint.strokeStyle='#f3faf8bd';paint.stroke();
-  paint.setLineDash([]);
-  paint.fillStyle='#3d5669a0';paint.font='900 21px system-ui';paint.textAlign='center';
-  paint.fillText(String(index+1).padStart(2,'0'),center,mid+7);
   if(room.id==='assembly') {
     for(const [text,dx,dy] of [['◀ 발전',-119,7],['관제 ▶',119,7],['휴게실 ▼',0,89]]) {
       paint.font='bold 13px system-ui';paint.fillStyle='#365a72';
       paint.fillText(text,center+dx,mid+dy);
     }
+  }
+  paint.restore();
+}
+
+function furniture(room) {
+  const item=room.furniture;
+  if(!item) return;
+  const {x,y,w,h,kind}=item;
+  paint.save();
+  paint.translate(x,y);
+  panel(0,1,w,h-1,5,'#233643');
+  panel(1,0,w-2,h-6,5,'#9dacaf');
+  switch(kind) {
+    case 'shelf':
+      for(let n=0;n<3;n++) {
+        panel(5+n*16,3,14,15,2,['#9a795c','#977f68','#778d95'][n]);
+        stripe(8+n*16,7,7,3,'#d9ccb0');
+      }
+      stripe(3,h-8,w-6,3,'#5e7178');
+      break;
+    case 'samples':
+      panel(5,3,w-10,h-12,4,'#3a595a');
+      for(let n=0;n<5;n++) {
+        panel(9+n*8,5,5,10,2,n%2?'#b8d191':'#83d1bb',null);
+        stripe(9+n*8,4,5,2,'#c6ded5');
+      }
+      break;
+    case 'locker':
+      panel(3,3,w-6,h-7,3,'#748992');
+      for(const left of [5,29]) {
+        panel(left,4,21,h-10,2,'#aebcb9');
+        stripe(left+13,10,5,2,'#394d55');
+        stripe(left+4,7,7,2,'#637b81');
+      }
+      break;
+    case 'sink':
+      panel(4,3,25,h-10,5,'#5b737c');
+      panel(7,7,19,h-16,4,'#345563',null);
+      panel(15,1,5,7,2,'#d4dce0',null);
+      panel(37,5,10,12,3,'#77bcb0',null);
+      stripe(39,3,6,3,'#e0e8df');
+      break;
+    case 'cart':
+      panel(4,3,w-8,h-9,3,'#58757b');
+      panel(7,6,15,11,3,'#96bbbb');
+      panel(28,5,16,12,2,'#d1a27c');
+      for(const left of [5,w-10]) panel(left,h-5,6,5,2,'#1e3037',null);
+      break;
+    case 'bench':
+      panel(3,2,w-6,7,3,'#496868');
+      panel(3,10,w-6,12,4,'#7bad9f');
+      stripe(w/2-1,10,2,11,'#4d7471');
+      break;
   }
   paint.restore();
 }
@@ -145,10 +190,10 @@ function drawFacility() {
   for(let y=0;y<ROWS;y++) for(let x=0;x<COLS;x++) {
     if(!openTile(x,y)) continue;
     const X=x*TILE,Y=y*TILE;
-    if(!openTile(x,y-1)) stripe(X,Y+8,TILE,3,'#f9cf69');
-    if(!openTile(x,y+1)) stripe(X,Y+TILE-11,TILE,3,'#f9cf69');
-    if(!openTile(x-1,y)) stripe(X+8,Y,3,TILE,'#f9cf69');
-    if(!openTile(x+1,y)) stripe(X+TILE-11,Y,3,TILE,'#f9cf69');
+    if(!openTile(x,y-1)) stripe(X,Y+8,TILE,3,'#ccb878');
+    if(!openTile(x,y+1)) stripe(X,Y+TILE-11,TILE,3,'#ccb878');
+    if(!openTile(x-1,y)) stripe(X+8,Y,3,TILE,'#ccb878');
+    if(!openTile(x+1,y)) stripe(X+TILE-11,Y,3,TILE,'#ccb878');
     if(x%2===0) stripe(X,Y,1,TILE,'#34465955');
     if(y%2===0) stripe(X,Y,TILE,1,'#34465955');
   }
@@ -157,19 +202,20 @@ function drawFacility() {
   paint.restore();
   paint.lineWidth=8;paint.strokeStyle=ink;paint.stroke(floor);
   paint.lineWidth=3;paint.strokeStyle='#7390a5';paint.stroke(floor);
+  rooms.forEach(furniture);
   rooms.forEach(room=>drawBench(paint,room));
 }
 export function drawBench(ctx,room) {
   const index=rooms.indexOf(room);
   const {x,y,w,h}=room.bench;
   ctx.save();
-  ctx.fillStyle='#142132';ctx.beginPath();ctx.roundRect(x-4,y-16,w+8,h+22,7);ctx.fill();
-  ctx.fillStyle='#4a657f';ctx.fillRect(x,y-14,w,h+16);
+  ctx.fillStyle='#142132';ctx.beginPath();ctx.roundRect(x,y,w,h,7);ctx.fill();
+  ctx.fillStyle='#4a657f';ctx.fillRect(x+2,y+2,w-4,h-5);
   if(props.naturalWidth) {
     const sx=index%4*225,sy=Math.floor(index/4)*220;
-    ctx.drawImage(props,sx,sy,225,220,x-3,y-26,w+6,h+28);
+    ctx.drawImage(props,sx,sy,225,220,x+2,y+1,w-4,h-4);
   }
-  ctx.fillStyle='#ffda53';ctx.fillRect(x+w/2-13,y+h+1,26,3);
+  ctx.fillStyle='#ffda53';ctx.fillRect(x+w/2-13,y+h-4,26,2);
   ctx.restore();
 }
 drawFacility();

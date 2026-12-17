@@ -20,6 +20,7 @@ const cache=new Map();
 const audio=new Audio(options);
 const view=new View($('world'),movement);
 let network, practice, state, modalType='', localClock, msgRate='↑0 / ↓0', lastTraffic={out:0,in:0}, sessionStatus='';
+let completionTimer;
 let taskUI, seenTask='', lastInput='', lastSend=0, stepAt=0, resultRound='', invite='', feedIndex=0;
 let connecting=false;
 const initial=new URL(location.href);
@@ -119,6 +120,25 @@ function startPractice() {
   },TICK);
 }
 
+function showCompletion(completion) {
+  const toast=$('mission-complete');
+  clearTimeout(completionTimer);
+  toast.hidden=false;
+  $('completion-site').textContent=room(completion.target).name;
+  const gain=Math.round(completion.gain*10)/10;
+  $('completion-gain').textContent=gain>0?`+${gain}% 전력`:'';
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  toast.getAnimations().forEach(animation=>animation.cancel());
+  if(!reduced) toast.animate([
+    {opacity:0,transform:'translate(-50%, 12px) scale(.95)'},
+    {opacity:1,transform:'translate(-50%, 0) scale(1)',offset:.16},
+    {opacity:1,transform:'translate(-50%, 0) scale(1)',offset:.88},
+    {opacity:0,transform:'translate(-50%, 8px) scale(.98)'},
+  ],{duration:2700,easing:'ease-out'});
+  audio.play('success');
+  completionTimer=setTimeout(()=>{toast.hidden=true;},2700);
+}
+
 function onState(next) {
   const old=state;
   state=next;
@@ -127,6 +147,7 @@ function onState(next) {
     $('home').hidden=!!next;
     for(const section of ['lobby','meeting','end']) $(section).hidden=next?.phase!==section;
     $('hud').hidden=next?.phase!=='play';
+    $('mission-complete').hidden=true;
     keys.clear();
     if(modal.open) dismiss(false);
   }
@@ -145,6 +166,9 @@ function onState(next) {
       seenTask=next.self.task.id;
       showTask(next.self.task);
     } else if(!next.self.task && modalType==='task') dismiss(false);
+    const completion=next.self.completion;
+    if(completion && (old?.round!==next.round || old?.self.completion?.id!==completion.id) &&
+      next.elapsed-completion.elapsed<2.5) showCompletion(completion);
     if(next.power<=0 && old?.power>0) audio.play('blackout');
     else if(next.power<=25 && old?.power>25) audio.play('warning');
     if(modalType==='camera') drawFeed();
@@ -425,7 +449,7 @@ function showMap() {
 const commands={
   practice:startPractice,settings,help,patch(){
     open('patch','패치노트');
-    body.append(make('h3',`v${VERSION}`),make('p','연구소 동선과 시야 개편 · 현장 교란과 방향별 출입 기록 · 회로 연결, 압력 조절, 신호 복원'));
+    body.append(make('h3',`v${VERSION}`),make('p','복도와 출입구 확보 · 미션 완료 연출 · 연구소 가구와 화면 전환 개선'));
     const stats=read('record',{games:0,wins:0});
     body.append(make('p',`이 브라우저의 전적 · ${stats.games}경기 ${stats.wins}승`));
   },

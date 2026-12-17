@@ -142,7 +142,7 @@ export class View {
       if(s.self.tasks?.includes(room.id)||s.event?.area===room.id) {
         ctx.save();
         ctx.strokeStyle=s.event?.area===room.id?'#ff745c':'#ffe26b';
-        ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(b.x-5,b.y-19,b.w+10,b.h+26,8);ctx.stroke();
+        ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(b.x-1,b.y-1,b.w+2,b.h+2,5);ctx.stroke();
         ctx.restore();
       }
     }

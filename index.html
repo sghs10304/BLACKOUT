@@ -34,7 +34,7 @@
       <button data-command="settings">설정</button>
     </div>
   </div>
-  <button data-command="patch" class="version">v0.3.0 · 패치노트</button>
+  <button data-command="patch" class="version">v0.4.0 · 패치노트</button>
 </section>
 <main id="lobby" class="screen" hidden>
   <header class="section-head"><span class="identity"><span class="signal"></span>BLACKOUT</span><button data-command="leave">방 나가기</button></header>
@@ -76,6 +76,11 @@
     <button id="ability" data-command="ability"><span class="action-mark" aria-hidden="true">⚡</span><span>방해</span><kbd>Q</kbd></button>
     <button id="report" data-command="report"><span class="action-mark" aria-hidden="true">!</span><span>신고</span><kbd>R</kbd></button>
     <button id="interact" data-command="interact"><span class="action-mark" aria-hidden="true">↵</span><span>사용</span><kbd>E</kbd></button>
+  </div>
+  <div id="mission-complete" class="mission-complete" role="status" hidden>
+    <span class="completion-mark" aria-hidden="true">✓</span>
+    <div><strong>미션 완료</strong><span id="completion-site"></span></div>
+    <span id="completion-gain" class="completion-gain"></span>
   </div>
   <div class="footer-hud"><span id="connection"></span><span id="debug" hidden></span></div>
 </section>

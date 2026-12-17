@@ -290,7 +290,7 @@ export class Network {
       const state=this.game.snapshot(peer.id);
       if(!state) continue;
       const stamp=JSON.stringify([state.round,state.phase,state.meeting?.stage,state.meeting?.voted,
-        state.priority,state.event,state.self.task?.id,state.paused,state.players.map(p=>[p.id,p.ready,p.color,p.isolated,p.online]),
+        state.priority,state.event,state.self.task?.id,state.self.completion?.id,state.paused,state.players.map(p=>[p.id,p.ready,p.color,p.isolated,p.online]),
         state.chat.at(-1),state.winner]);
       const reliable=stamp!==peer.stamp || now-(peer.lastReliable||0)>1800;
       peer.pendingState=true;

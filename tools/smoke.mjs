@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { SPEED } from '../js/config.js';
 import { Game } from '../js/game.js';
-import { COLS, ROWS, TILE, clear, move, openTile, rooms, spawn, trace } from '../js/map.js';
+import { COLS, ROWS, TILE, clear, move, openTile, isPassage, stationAt, rooms, spawn, trace } from '../js/map.js';
 
 function reachable(closed) {
   const sx=Math.floor(spawn.x/TILE),sy=Math.floor(spawn.y/TILE);
@@ -22,6 +22,20 @@ for(const closed of [false,true]) {
     .reduce((a,b)=>a+b,0)).reduce((a,b)=>a+b,0);
   assert.equal(seen.size,count,'자동문 상태에 관계없이 모든 이동 칸 연결');
   for(const r of rooms) assert.ok(clear(r.x,r.y,closed),r.name);
+}
+for(const room of rooms) {
+  for(const item of [room.bench,room.furniture]) {
+    assert.ok(item,room.id);
+    for(let y=item.y/TILE;y<(item.y+item.h)/TILE;y++) {
+      for(let x=item.x/TILE;x<(item.x+item.w)/TILE;x++) {
+        assert.ok(!isPassage(x,y),`${room.id} 가구가 통로 침범`);
+      }
+    }
+  }
+  const {x,y,w,h}=room.bench;
+  const approach={x:x+w/2,y:y+h+TILE/2};
+  assert.ok(clear(approach.x,approach.y,false),room.id);
+  assert.equal(stationAt(approach,false)?.id,room.id);
 }
 assert.equal(trace(spawn.x,spawn.y,0,0,false)[2],false);
 const edge={x:spawn.x,y:spawn.y};
@@ -58,6 +72,10 @@ const before=game.power;
 act(crew,'finish',{id:completed.id,code:completed.code});
 const repaired=game.power;
 assert.ok(repaired>before);
+const completion=game.snapshot(crew.id).self.completion;
+assert.equal(completion.id,completed.id);
+assert.equal(completion.gain,repaired-before);
+assert.equal(game.snapshot(crewers[1].id).self.completion,null);
 act(crew,'finish',{id:completed.id,code:completed.code});
 assert.equal(game.power,repaired);
 act(crew,'move',{x:9,y:0});
