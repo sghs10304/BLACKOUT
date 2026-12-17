@@ -72,12 +72,15 @@ function prepareFurnishings() {
     const layer=furnishing.getContext('2d');
     layer.drawImage(source,...atlasPart(index),0,0,384,384);
     layer.globalCompositeOperation='destination-in';
-    const matte=layer.createRadialGradient(192,185,130,192,185,263);
-    matte.addColorStop(0,'#fff');
-    matte.addColorStop(.5,'#fffffff0');
-    matte.addColorStop(1,'#fff0');
-    layer.fillStyle=matte;
-    layer.fillRect(0,0,384,384);
+    for(const [x,y] of [[384,0],[0,384]]) {
+      const matte=layer.createLinearGradient(0,0,x,y);
+      matte.addColorStop(0,'#fff0');
+      matte.addColorStop(.13,'#fff');
+      matte.addColorStop(.89,'#fff');
+      matte.addColorStop(1,'#fff0');
+      layer.fillStyle=matte;
+      layer.fillRect(0,0,384,384);
+    }
     furnishings.set(index,furnishing);
   }
 }
