@@ -13,7 +13,8 @@
 <body>
 <canvas id="world" aria-label="에너지 연구시설 게임 화면"></canvas>
 <section id="home" class="home">
-  <div class="identity"><span class="signal" aria-hidden="true"></span> 지하 에너지 연구시설</div>
+  <div class="identity"><span class="signal" aria-hidden="true"></span> 지하 발전소</div>
+  <img class="hero-engineer" src="./assets/engineer-cover.webp" alt="" width="287" height="440" fetchpriority="high">
   <div class="hero">
     <h1>BLACK<span>OUT</span></h1>
     <p class="tagline">불이 꺼지는 순간, 아무도 믿을 수 없다.</p>
@@ -33,7 +34,7 @@
       <button data-command="settings">설정</button>
     </div>
   </div>
-  <button data-command="patch" class="version">v0.1.0 · 패치노트</button>
+  <button data-command="patch" class="version">v0.2.0 · 패치노트</button>
 </section>
 <main id="lobby" class="screen" hidden>
   <header class="section-head"><span class="identity"><span class="signal"></span>BLACKOUT</span><button data-command="leave">방 나가기</button></header>
@@ -60,19 +61,21 @@
 <section id="hud" hidden aria-label="게임 HUD">
   <div class="top-hud">
     <section class="readout power"><span>시설 전력</span><strong id="power-num"></strong><meter id="power" min="0" max="100" low="25" high="55" optimum="90"></meter></section>
-    <section class="readout"><span>남은 시간</span><strong id="timer"></strong></section>
-    <section class="readout current"><span>현재 위치</span><strong id="location"></strong></section>
-    <button data-command="settings" aria-label="설정">설정</button>
+    <section class="readout timer"><span>남은 시간</span><strong id="timer"></strong></section>
   </div>
   <aside class="objectives"><div id="role"></div><div id="missions"></div></aside>
+  <div class="hud-tools">
+    <button data-command="map"><span aria-hidden="true">◇</span> 지도 <kbd>Tab</kbd></button>
+    <button data-command="notes">메모</button>
+    <button data-command="settings" aria-label="설정">설정</button>
+  </div>
   <div id="alert" class="alert" hidden></div>
+  <section class="current" aria-label="현재 위치"><strong id="location"></strong></section>
   <p id="interact-label" class="interact-label" hidden></p>
   <div class="action-bar">
-    <button data-command="map"><kbd>Tab</kbd> 지도</button>
-    <button id="interact" data-command="interact"><kbd>E</kbd> 사용</button>
-    <button id="ability" data-command="ability"><kbd>Q</kbd> 방해</button>
-    <button id="report" data-command="report"><kbd>R</kbd> 신고</button>
-    <button data-command="notes">메모</button>
+    <button id="ability" data-command="ability"><span class="action-mark" aria-hidden="true">⚡</span><span>방해</span><kbd>Q</kbd></button>
+    <button id="report" data-command="report"><span class="action-mark" aria-hidden="true">!</span><span>신고</span><kbd>R</kbd></button>
+    <button id="interact" data-command="interact"><span class="action-mark" aria-hidden="true">↵</span><span>사용</span><kbd>E</kbd></button>
   </div>
   <div class="footer-hud"><span id="connection"></span><span id="debug" hidden></span></div>
 </section>

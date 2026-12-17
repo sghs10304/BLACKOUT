@@ -167,12 +167,17 @@ function onState(next) {
   }
 }
 
+function portrait(player) {
+  const node=make('span','','portrait');
+  node.style.setProperty('--player',COLORS[player.color]);
+  node.setAttribute('aria-hidden','true');
+  return node;
+}
 function playerCard(p,suffix) {
   const node=make('div','','player-card');
-  const dot=make('span','','dot');dot.style.setProperty('--player',COLORS[p.color]);
   const labels=make('span',p.name,'names');
   labels.append(make('small',suffix));
-  node.append(dot,labels);
+  node.append(portrait(p),labels);
   return node;
 }
 function renderLobby() {
@@ -252,8 +257,8 @@ function renderMeeting() {
   update('votes',[m.stage,m.voted,state.players],node=>{
     node.replaceChildren(...state.players.map(p=>{
       if(!canVote || p.isolated) return playerCard(p,p.isolated?'격리':p.online?'참가 중':'연결 끊김');
-      const b=button(p.name,'vote',p.id);const dot=make('span','','dot');dot.style.setProperty('--player',COLORS[p.color]);b.prepend(dot);
-      return b;
+      const b=button(p.name,'vote',p.id);
+      b.classList.add('vote-player');b.prepend(portrait(p));return b;
     }),...(canVote?[button('건너뛰기','vote','')]:[]));
   });
   const result=m.result;
@@ -469,7 +474,7 @@ function showMap() {
 const commands={
   practice:startPractice,settings,help,patch(){
     open('patch','패치노트');
-    body.append(make('h3',`v${VERSION}`),make('p','초기 버전 · 에너지 연구시설, 방 코드 멀티플레이, 비밀 역할, 미션, 긴급회의 및 전력 관리'));
+    body.append(make('h3',`v${VERSION}`),make('p','발전소 일러스트, 관리원 걷기 애니메이션, 게임 조작 화면 및 회의 화면 개편'));
     const stats=read('record',{games:0,wins:0});
     body.append(make('p',`이 브라우저의 전적 · ${stats.games}경기 ${stats.wins}승`));
   },
