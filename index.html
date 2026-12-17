@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090e14">
+<title>BLACKOUT · 정전 연구시설</title>
+<link rel="icon" href="./favicon.svg">
+<link rel="stylesheet" href="./css/style.css">
+<script defer src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js" integrity="sha384-Bi12oAdYr14AFkifhhBlMiJVpDvueq9uEXPV1B+vtGzvngGIdSIi/k4kDG+YDnyY" crossorigin="anonymous"></script>
+<script type="module" src="./js/app.js"></script>
+</head>
+<body>
+<canvas id="world" aria-label="에너지 연구시설 게임 화면"></canvas>
+<section id="home" class="home">
+  <div class="identity"><span class="signal" aria-hidden="true"></span> 지하 에너지 연구시설</div>
+  <div class="hero">
+    <h1>BLACK<span>OUT</span></h1>
+    <p class="tagline">불이 꺼지는 순간, 아무도 믿을 수 없다.</p>
+    <form id="connect">
+      <label for="nickname">닉네임</label>
+      <input id="nickname" maxlength="18" placeholder="닉네임을 입력하세요" required autocomplete="nickname">
+      <button class="primary" id="create" type="button">방 만들기</button>
+      <div class="join-line">
+        <input id="code" maxlength="6" placeholder="6자리 방 코드" aria-label="6자리 방 코드" autocomplete="off" spellcheck="false">
+        <button id="join">방 참가</button>
+      </div>
+    </form>
+    <p id="home-status" class="status" role="status"></p>
+    <div class="home-actions">
+      <button data-command="practice">연습 모드</button>
+      <button data-command="help">게임 방법</button>
+      <button data-command="settings">설정</button>
+    </div>
+  </div>
+  <button data-command="patch" class="version">v0.1.0 · 패치노트</button>
+</section>
+<main id="lobby" class="screen" hidden>
+  <header class="section-head"><span class="identity"><span class="signal"></span>BLACKOUT</span><button data-command="leave">방 나가기</button></header>
+  <div class="lobby-content">
+    <section class="panel">
+      <div class="lobby-top"><div><h1>대기실</h1><strong id="room-code" class="room-code"></strong></div><button data-command="copy">초대 링크 복사</button></div>
+      <p id="lobby-status" class="status" role="status"></p>
+      <h2>참가자 <span id="player-count"></span></h2>
+      <div id="roster" class="roster"></div>
+      <div id="colors" class="colors" aria-label="캐릭터 색상"></div>
+    </section>
+    <section class="panel room-panel">
+      <h2>게임 설정</h2>
+      <label for="enemy-count">방해자 수</label>
+      <select id="enemy-count"><option value="0">인원에 따라 자동</option><option value="1">1명</option><option value="2">2명</option></select>
+      <label class="check"><input id="reveal" type="checkbox" checked> 격리 결과에 역할 공개</label>
+      <p class="muted">4~10명 · 기본 7분</p>
+      <button id="ready" data-command="ready"></button>
+      <button id="start" class="primary" data-command="start">게임 시작</button>
+      <p id="start-hint" class="muted"></p>
+    </section>
+  </div>
+</main>
+<section id="hud" hidden aria-label="게임 HUD">
+  <div class="top-hud">
+    <section class="readout power"><span>시설 전력</span><strong id="power-num"></strong><meter id="power" min="0" max="100" low="25" high="55" optimum="90"></meter></section>
+    <section class="readout"><span>남은 시간</span><strong id="timer"></strong></section>
+    <section class="readout current"><span>현재 위치</span><strong id="location"></strong></section>
+    <button data-command="settings" aria-label="설정">설정</button>
+  </div>
+  <aside class="objectives"><div id="role"></div><div id="missions"></div></aside>
+  <div id="alert" class="alert" hidden></div>
+  <p id="interact-label" class="interact-label" hidden></p>
+  <div class="action-bar">
+    <button data-command="map"><kbd>Tab</kbd> 지도</button>
+    <button id="interact" data-command="interact"><kbd>E</kbd> 사용</button>
+    <button id="ability" data-command="ability"><kbd>Q</kbd> 방해</button>
+    <button id="report" data-command="report"><kbd>R</kbd> 신고</button>
+    <button data-command="notes">메모</button>
+  </div>
+  <div class="footer-hud"><span id="connection"></span><span id="debug" hidden></span></div>
+</section>
+<section id="meeting" class="screen meeting" hidden aria-label="긴급회의">
+  <header class="section-head"><span class="identity"><span class="signal warning"></span>긴급회의</span><button data-command="map">지도</button></header>
+  <div class="meeting-title"><div><h1 id="meeting-stage"></h1><p id="meeting-case"></p></div><strong id="meeting-timer"></strong></div>
+  <div class="meeting-grid">
+    <section class="panel votes"><h2>참가자</h2><div id="votes"></div><div id="vote-result" role="status"></div></section>
+    <section class="panel chat-panel"><h2>토론</h2><div id="chat-log" class="chat-log" role="log"></div>
+      <form id="chat-form"><input id="chat-input" maxlength="160" aria-label="채팅 메시지" placeholder="알리바이나 목격 정보를 공유하세요" autocomplete="off"><button>전송</button></form>
+    </section>
+    <section class="panel evidence"><h2>시설 기록</h2><div id="meeting-logs"></div></section>
+  </div>
+</section>
+<section id="end" class="screen end" hidden>
+  <header class="section-head"><span class="identity"><span class="signal"></span>BLACKOUT</span><button data-command="leave">방 나가기</button></header>
+  <div class="end-center panel"><p class="identity">라운드 종료</p><h1 id="win"></h1><p id="reason"></p><div id="results"></div><div id="end-logs"></div><div class="dialog-actions"><button id="again" class="primary" data-command="restart">다시 플레이</button><button id="back" data-command="back">대기실 복귀</button></div></div>
+</section>
+<dialog id="modal" aria-labelledby="modal-title">
+  <header><h2 id="modal-title"></h2><button data-command="dismiss" aria-label="닫기">✕</button></header>
+  <div id="modal-body"></div>
+</dialog>
+</body>
+</html>
