@@ -55,7 +55,6 @@ export class Game {
     this.meetingCooldown=0;
     this.criticalMeeting=false;
     this.sabotageCooldown=12;
-    this.counts={};
     this.winner=null;
     this.batteryReady=0;
     this.lastEvent=null;
@@ -153,11 +152,12 @@ export class Game {
       // A closing door never locks a player standing inside it.
       const insideDoor=doors.some(d=>p.x>=(d.x-.4)*TILE && p.x<(d.a+1.4)*TILE && p.y>=(d.y-.4)*TILE && p.y<(d.b+1.4)*TILE);
       if(p.inputAge<.4 && !p.task) move(p,p.dx*dt*SPEED,p.dy*dt*SPEED,this.closed && !insideDoor);
-      if(p.task && this.elapsed-p.task.started>22) p.task=null;
+      if(p.task && this.elapsed-p.task.started>45) p.task=null;
       const area=roomAt(p.x,p.y)?.id || '';
-      if(area!==p.lastRoom && ['main','battery','comms'].includes(area)) {
-        this.counts[area]=(this.counts[area]||0)+1;
-        this.log(`익명 출입 · 누적 ${this.counts[area]}회`,area);
+      if(area!==p.lastRoom && ['main','battery','comms','security','control','cool'].includes(area)) {
+        const [x,y,w,h]=stations[area].box;
+        const direction=oldX<x*TILE?'서':oldX>=(x+w)*TILE?'동':oldY<y*TILE?'북':'남';
+        this.log(`${direction}쪽 입구 · 익명 진입`,area);
       }
       p.lastRoom=area;
       if(p.x!==oldX || p.y!==oldY) p.angle=Math.atan2(p.y-oldY,p.x-oldX);
@@ -260,7 +260,8 @@ export class Game {
       this.priority=a.key;
       this.log(`우선 공급 · ${PRIORITY[a.key]}`,'control');
     }
-    if(a.type==='sabotage' && p.role==='sab') this.sabotage(a.key);
+    if(a.type==='sabotage' && p.role==='sab' && !p.task && Object.hasOwn(SABOTAGE,a.key) &&
+      roomAt(p.x,p.y)?.id===SABOTAGE[a.key]?.area) this.sabotage(a.key);
     if(a.type==='task' && station && (station.task || this.lastEvent?.area===station.id) && !p.task) this.beginTask(p,station);
     if(a.type==='carry' && station?.id==='battery' && !p.supplies && this.elapsed>=this.batteryReady) {
       p.supplies=true;
@@ -279,8 +280,10 @@ export class Game {
   beginTask(p,station) {
     const target=station.id;
     const type=station.task||'pattern';
-    const code=type==='pattern'?shuffle([0,1,2,3]):Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>n%4);
-    p.task={id:crypto.randomUUID(),type,target,code,started:this.elapsed,angle:code[0]*90+25};
+    const code=type==='pattern'?shuffle([0,1,2,3]):type==='dial'?
+      Array.from(crypto.getRandomValues(new Uint8Array(3)),n=>1+n%9):
+      Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>n%4);
+    p.task={id:crypto.randomUUID(),type,target,code,started:this.elapsed};
   }
 
   finishTask(p,a,station) {
@@ -290,10 +293,7 @@ export class Game {
     if(seconds<2.8) return;
     p.task=null;
     const s=stations[t.target];
-    const valid=t.type==='dial' ? Number.isFinite(a.angle) &&
-      Math.abs(((a.angle-t.angle+540)%360)-180)<27 &&
-      Math.abs((((seconds*110)%360-a.angle+540)%360)-180)<85 :
-      Array.isArray(a.code) && a.code.length===t.code.length && t.code.every((value,i)=>a.code[i]===value);
+    const valid=Array.isArray(a.code) && a.code.length===t.code.length && t.code.every((value,i)=>a.code[i]===value);
     if(!valid || p.role!=='crew') return;
     const assigned=p.tasks.includes(t.target);
     const urgent=this.lastEvent?.area===t.target;
@@ -331,7 +331,7 @@ export class Game {
     if(!self) return null;
     const all=[...this.players.values()];
     const camera=this.power>25 && this.priority==='security' && !this.effects.camera;
-    const range=this.effects.light>0?Math.min(140,sight(this)):sight(this);
+    const range=this.effects.light>0?Math.min(95,sight(this)):sight(this);
     const at=stationAt(self,this.closed);
     const cameras=['main','control','battery'];
     const players=all.map(p=>{

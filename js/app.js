@@ -1,3 +1,4 @@
+import { consoleTask } from './tasks.js';
 import { COLORS, PRIORITY, SABOTAGE, VERSION, TICK } from './config.js';
 import { rooms, roomAt } from './map.js';
 import { Game } from './game.js';
@@ -14,7 +15,7 @@ const clock=n=>`${String(Math.floor(Math.max(0,n||0)/60)).padStart(2,'0')}:${Str
 const roles={crew:'시설 관리원',sab:'방해자'};
 const stages={brief:'사건 확인',talk:'자유 토론',vote:'최종 투표',recap:'투표 결과'};
 const symbols=['◆','▲','●','■'];
-const tints=['#85efd2','#ffb879','#84b0ff','#f18bab'];
+
 const cache=new Map();
 const audio=new Audio(options);
 const view=new View($('world'),movement);
@@ -147,6 +148,12 @@ function onState(next) {
     if(next.power<=0 && old?.power>0) audio.play('blackout');
     else if(next.power<=25 && old?.power>25) audio.play('warning');
     if(modalType==='camera') drawFeed();
+    if(modalType==='sabotage') {
+      body.querySelector('p').textContent=state.cd>0?`다시 사용까지 ${Math.ceil(state.cd)}초`:'현재 시설에서 방해할 수 있는 항목을 선택하세요.';
+      for(const b of body.querySelectorAll('button')) {
+        b.disabled=state.cd>0 || areaId()!==SABOTAGE[b.dataset.value].area;
+      }
+    }
     if(modalType==='control') renderControl();
     if(modalType==='isolated') renderIsolated();
   }
@@ -201,6 +208,10 @@ function renderLobby() {
   $('start-hint').textContent=state.players.length<4?'4명부터 시작할 수 있어요.':
     state.settings.enemies>=state.players.length/2?'현재 인원에 맞게 방해자 수를 줄여 주세요.':
       state.canStart?'모두 준비됐어요.':'참가자의 준비를 기다리는 중';
+}
+function areaId() {
+  const me=state.players.find(p=>p.id===state.self.id);
+  return me && roomAt(me.x,me.y)?.id;
 }
 function renderHUD() {
   const me=state.players.find(p=>p.id===state.self.id);
@@ -296,70 +307,9 @@ function actions(...items) {
   const node=make('div','','dialog-actions');node.append(...items);return node;
 }
 function showTask(task) {
-  open('task',room(task.target).name);
-  const instructions={dial:'바늘이 표시 구간 안에 들어올 때 멈추세요.',pattern:'왼쪽 단자를 선택한 뒤, 오른쪽에서 같은 기호를 선택하세요.',sequence:'잠깐 나타나는 기호 순서를 기억하고 입력하세요.'};
-  const info=make('p',instructions[task.type]);body.append(info);
-  taskUI={task,info,answer:[],start:performance.now(),locked:false};
-  if(task.type==='dial') {
-    const c=make('canvas','','dial');c.width=c.height=180;
-    taskUI.dial=c;
-    body.append(c,button('바늘 멈추기','stop-dial'));
-    return;
-  }
-  if(task.type==='pattern') {
-    const wires=make('div','','wires'), left=make('div','','wire-side'), right=make('div','','wire-side');
-    task.code.forEach((value,i)=>{
-      const b=button(symbols[value],'wire-left',i);
-      b.style.setProperty('--cue',tints[value]);left.append(b);
-    });
-    const ordered=task.code.slice(1).reverse().concat(task.code[0]);
-    ordered.forEach(value=>{
-      const b=button(symbols[value],'wire-right',value);
-      b.style.setProperty('--cue',tints[value]);right.append(b);
-    });
-    wires.append(left,make('div','↔','wire-arrow'),right);
-    taskUI.wire={left,right,selected:-1,links:new Map()};
-    body.append(wires);
-    return;
-  }
-  const cues=make('div','','task-cues'),controls=make('div','','task-inputs');
-  task.code.forEach(i=>{const tag=make('span',symbols[i],'cue');tag.style.setProperty('--cue',tints[i]);cues.append(tag);});
-  symbols.forEach((symbol,i)=>{
-    const b=button(symbol,'symbol',i);b.dataset.symbol=i;b.style.setProperty('--cue',tints[i]);
-    b.setAttribute('aria-label',`단자 ${i+1}`);controls.append(b);
-  });
-  taskUI.cues=cues;taskUI.controls=controls;
-  if(task.type==='sequence') for(const b of controls.children) b.disabled=true;
-  body.append(cues,controls);
-}
-function taskBeat(now) {
-  const t=taskUI;
-  if(!t || modalType!=='task') return;
-  const age=(now-t.start)/1000;
-  if(t.task.type==='sequence' && age>=2.05 && !t.cues.hidden) {
-    t.cues.hidden=true;
-    for(const b of t.controls.children) b.disabled=false;
-  }
-  if(t.dial) {
-    const c=t.dial.getContext('2d'),r=68,angle=(age*110)%360,target=t.task.angle*Math.PI/180;
-    c.clearRect(0,0,180,180);
-    c.strokeStyle='#3a5266';c.lineWidth=9;c.beginPath();c.arc(90,90,r,0,Math.PI*2);c.stroke();
-    c.strokeStyle='#85efd2';c.beginPath();c.arc(90,90,r,target-.47,target+.47);c.stroke();
-    c.strokeStyle='#f1ccb1';c.lineWidth=4;c.beginPath();c.moveTo(90,90);
-    c.lineTo(90+Math.cos(angle*Math.PI/180)*r,90+Math.sin(angle*Math.PI/180)*r);c.stroke();
-    c.fillStyle='#e1edf1';c.beginPath();c.arc(90,90,5,0,Math.PI*2);c.fill();
-    body.querySelector('[data-command=stop-dial]').disabled=age<3 || t.locked;
-  }
-  if(t.answer.length===t.task.code.length && !t.dial && age>=3 && !t.locked) completeTask();
-}
-function completeTask(angle) {
-  if(!taskUI || taskUI.locked) return;
-  const t=taskUI;t.locked=true;
-  const success=t.dial?Math.abs(((angle-t.task.angle+540)%360)-180)<27:
-    t.answer.every((n,i)=>n===t.task.code[i]);
-  audio.play(success?'success':'error');
-  t.info.textContent=success?'입력 완료':'이번 입력은 맞지 않았습니다.';
-  action('finish',{id:t.task.id,code:t.answer,angle});
+  const type={pattern:'회로 연결',sequence:'신호 복원',dial:'압력 조절'};
+  open('task',room(task.target).name+' · '+type[task.type]);
+  taskUI=consoleTask(body,task,audio,action);
 }
 function interact() {
   if(state?.phase!=='play'||state.self.isolated) return;
@@ -462,19 +412,20 @@ function help() {
     'WASD / 방향키 이동 · E 시설 사용 · Q 방해자 능력 · R 현장 신고 · Tab 지도 · Enter 채팅 · Esc 닫기',
     '관리원은 시설 점검과 배터리 운반으로 전력을 회복합니다. 관제실에서 발전·보안·통신·조명 중 우선 공급 대상을 고를 수 있습니다.',
     '방해자는 가짜 점검과 전력 교란으로 시설을 완전 정전 상태로 몰아넣습니다. 0%가 30초 동안 유지되거나 생존 관리원 수가 방해자 수 이하로 줄면 방해자가 승리합니다.',
+    '방해는 해당 구역 안에서만 가능합니다. 주요 시설 기록에서 진입 방향과 시각을 확인하세요.',
     '회의에서 목격담과 시설 기록을 비교하세요. 과반을 얻은 참가자는 격리됩니다. 모든 방해자를 격리하거나 제한 시간까지 시설 전력을 지키면 관리원이 승리합니다.',
   ]) body.append(make('p',text));
 }
 function showMap() {
   if(modalType==='map'){dismiss();return;}
   open('map','시설 지도');const canvas=make('canvas','','map');canvas.width=880;canvas.height=580;body.append(canvas);
-  minimap(canvas,state?.players.find(p=>p.id===state.self.id));
+  minimap(canvas,state?.players.find(p=>p.id===state.self.id),null,state?.self.tasks,state?.closed);
 }
 
 const commands={
   practice:startPractice,settings,help,patch(){
     open('patch','패치노트');
-    body.append(make('h3',`v${VERSION}`),make('p','발전소 일러스트, 관리원 걷기 애니메이션, 게임 조작 화면 및 회의 화면 개편'));
+    body.append(make('h3',`v${VERSION}`),make('p','연구소 동선과 시야 개편 · 현장 교란과 방향별 출입 기록 · 회로 연결, 압력 조절, 신호 복원'));
     const stats=read('record',{games:0,wins:0});
     body.append(make('p',`이 브라우저의 전적 · ${stats.games}경기 ${stats.wins}승`));
   },
@@ -491,8 +442,9 @@ const commands={
     if(state?.phase!=='play'||state.self.role!=='sab'||state.self.isolated)return;
     if(modalType==='sabotage'){dismiss();return;}
     open('sabotage','시설 교란');
-    body.append(make('p',state.cd>0?`다시 사용까지 ${Math.ceil(state.cd)}초`:'시설에서 발생시킬 사건을 선택하세요.'));
-    body.append(actions(...Object.entries(SABOTAGE).map(([key,e])=>{const b=button(e.name,'sabotage',key);b.disabled=state.cd>0;return b;})));
+    body.append(make('p',state.cd>0?`다시 사용까지 ${Math.ceil(state.cd)}초`:'해당 시설에 들어가면 방해할 수 있어요.'));
+    body.append(actions(...Object.entries(SABOTAGE).map(([key,e])=>{const b=button(room(e.area).name+' · '+e.name,'sabotage',key);
+      b.disabled=state.cd>0 || areaId()!==e.area;return b;})));
   },
   sabotage(key){action('sabotage',{key});dismiss();},
   report(){if(!$('report').disabled) action('report');},
@@ -507,30 +459,6 @@ const commands={
     field.placeholder='목격한 장소, 시각, 플레이어를 기록하세요.';field.value=read('notes','');body.append(field);
   },
   vote(value){action('vote',{target:value});},
-  symbol(value){
-    const t=taskUI;
-    if(!t || t.locked || t.answer.length>=t.task.code.length) return;
-    t.answer.push(Number(value));t.cues.children[t.answer.length-1].classList.add('done');
-  },
-  'wire-left'(value){
-    const t=taskUI;
-    if(!t?.wire||t.locked)return;
-    t.wire.selected=Number(value);
-    for(const [i,b] of [...t.wire.left.children].entries()) b.setAttribute('aria-pressed',i===t.wire.selected);
-  },
-  'wire-right'(value){
-    const t=taskUI;
-    if(!t?.wire||t.locked||t.wire.selected<0)return;
-    const wire=t.wire,v=Number(value),index=wire.selected;
-    if(t.task.code[index]!==v){audio.play('error');t.info.textContent='기호가 같은 단자를 고르세요.';return;}
-    wire.links.set(index,v);
-    wire.left.children[index].disabled=true;
-    wire.left.children[index].setAttribute('aria-pressed','false');
-    for(const b of wire.right.children) if(Number(b.dataset.value)===v) b.disabled=true;
-    wire.selected=-1;
-    if(wire.links.size===t.task.code.length)t.answer=t.task.code.map((_,i)=>wire.links.get(i));
-  },
-  'stop-dial'(){if(taskUI)completeTask(((performance.now()-taskUI.start)/1000*110)%360);},
   isolated(){if(state?.self.isolated){open('isolated','격리 관전');renderIsolated();}},
   'ghost-puzzle':ghostPuzzle,
 };
@@ -584,7 +512,7 @@ window.addEventListener('blur',()=>keys.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)keys.clear();});
 setInterval(()=>{
   const now=performance.now();
-  taskBeat(now);
+  if(modalType==='task' && !state?.paused) taskUI?.(now);
   if(state?.phase!=='play') return;
   const input=movement(),stamp=`${input.x}/${input.y}`;
   if(stamp!==lastInput || stamp!=='0/0'&&now-lastSend>=82) {

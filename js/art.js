@@ -6,12 +6,6 @@ export const art=document.createElement('canvas');
 art.width=W;art.height=H;
 const paint=art.getContext('2d',{alpha:false});
 const floor=new Path2D();
-const scene={
-  aux:[0,'#61777a'], cool:[0,'#536b60'], comms:[2,'#756776'], lab:[2,'#676887'],
-  main:[0,'#9b754f'], assembly:[1,'#85624f'], control:[2,'#617581'], cargo:[3,'#72564d'],
-  battery:[4,'#587f6c'], lounge:[1,'#86705c'], security:[2,'#4e6875'], backup:[4,'#776357'],
-};
-
 function traceWalls() {
   const edges=[];
   const starts=new Map();
@@ -59,93 +53,128 @@ function traceWalls() {
 }
 traceWalls();
 
-const source=new Image();
-function atlasPart(index) {
-  const w=source.naturalWidth/3,h=source.naturalHeight/2;
-  return [index%3*w+2,Math.floor(index/3)*h+2,w-4,h-4];
+const props=new Image();
+const ink='#172435';
+function panel(x,y,w,h,r,fill,outline=ink,line=2) {
+  paint.beginPath();paint.roundRect(x,y,w,h,r);
+  paint.fillStyle=fill;paint.fill();
+  if(outline){paint.strokeStyle=outline;paint.lineWidth=line;paint.stroke();}
 }
-const furnishings=new Map();
-function prepareFurnishings() {
-  for(let index=0;index<5;index++) {
-    const furnishing=document.createElement('canvas');
-    furnishing.width=furnishing.height=384;
-    const layer=furnishing.getContext('2d');
-    layer.drawImage(source,...atlasPart(index),0,0,384,384);
-    layer.globalCompositeOperation='destination-in';
-    for(const [x,y] of [[384,0],[0,384]]) {
-      const matte=layer.createLinearGradient(0,0,x,y);
-      matte.addColorStop(0,'#fff0');
-      matte.addColorStop(.13,'#fff');
-      matte.addColorStop(.89,'#fff');
-      matte.addColorStop(1,'#fff0');
-      layer.fillStyle=matte;
-      layer.fillRect(0,0,384,384);
-    }
-    furnishings.set(index,furnishing);
-  }
+function stripe(x,y,width,height,color) {
+  paint.fillStyle=color;paint.fillRect(x,y,width,height);
 }
-function roomArt(r) {
-  const [x,y,w,h]=r.box.map(n=>n*TILE);
-  const [index,color]=scene[r.id];
-  paint.fillStyle=color+'99';
-  paint.fillRect(x,y,w,h);
-  const image=furnishings.get(index);
-  if(image) {
-    const width=w*(r.id==='assembly'?.60:.78),height=h*(r.id==='assembly'?.59:.71);
-    paint.drawImage(image,r.x-width/2,y+8,width,height);
-  }
-  paint.strokeStyle='#291c175e';
-  paint.lineWidth=2;
-  paint.strokeRect(x+8,y+8,w-16,h-16);
+
+function labRoom(room,index) {
+  const [x,y,w,h]=room.box.map(n=>n*TILE);
+  const accent=['#ffb557','#62d5ed','#c2a6ed','#69d9a0','#ff9359','#75cde5',
+    '#68e4bd','#d3ad75','#9ddd6d','#f5b98c','#9eb8f9','#ff866f'][index];
   paint.save();
-  paint.strokeStyle='#ffe0a99c';
-  paint.lineWidth=1.8;
-  paint.setLineDash([6,5]);
-  paint.beginPath();paint.ellipse(r.x,r.y+3,29,19,0,0,Math.PI*2);paint.stroke();
+  paint.translate(x,y);
+  panel(0,0,w,h,10,'#8397a3',null);
+  panel(8,8,w-16,h-16,16,'#aabec7','#556e81',3);
+  panel(15,15,w-30,h-30,15,accent+'29','#e3f5f572',2);
+  // Broad enamel panels and inlaid perimeter rails.
+  for(let i=54;i<h-30;i+=62) {
+    stripe(18,i,w-36,1,'#425a7330');
+    stripe(18,i+1,w-36,1,'#faffff41');
+  }
+  for(const left of [23,w-37]) {
+    for(const top of [34,h-64]) {
+      panel(left,top,14,30,3,'#5e7282','#3a5165',1);
+      for(let k=0;k<5;k++) stripe(left+3,top+4+k*5,8,2,'#21384b');
+    }
+  }
+  // Wall service strips and embedded glass inspection ports.
+  const center=room.x-x,mid=room.y-y;
+  const [tx,ty,tw,th]=room.box;
+  for(const side of [-1,1]) {
+    const edge=side<0?tx:tx+tw-1;
+    const edgeX=side<0?7:w-19;
+    for(let row=1;row<th-1;row++) {
+      if(!openTile(edge,ty+row)||openTile(edge+side,ty+row))continue;
+      const top=row*TILE;
+      panel(edgeX,top,12,TILE+1,2,'#496277','#253e57',1);
+      stripe(edgeX+3,top+2,6,TILE-4,row%3===0?'#e2fbff':'#7591a3');
+      stripe(edgeX+1,top+2,2,TILE-4,accent);
+    }
+  }
+  for(let col=1;col<tw-1;col++) {
+    if(!openTile(tx+col,ty)||openTile(tx+col,ty-1))continue;
+    const X=col*TILE;
+    panel(X,4,TILE,17,2,'#455c73','#243950',1);
+    stripe(X+2,6,TILE-4,4,'#a6bdca');
+    stripe(X+4,13,TILE-8,4,accent);
+  }
+  for(const offset of [-1,1]) {
+    const col=offset<0?tx-1:tx+tw;
+    for(let row=0;row<th;row++) {
+      if(!openTile(col,ty+row)||!openTile(col-offset,ty+row))continue;
+      const X=offset<0?0:w-7;
+      stripe(X,row*TILE,7,TILE,'#435469');
+      for(let i=0;i<3;i++) stripe(X,row*TILE+i*10,7,5,accent);
+    }
+  }
+
+  const radius=room.id==='assembly'?67:42;
+  paint.beginPath();paint.arc(center,mid,radius,0,Math.PI*2);
+  paint.lineWidth=5;paint.strokeStyle='#55748967';paint.stroke();
+  paint.setLineDash([13,9]);paint.lineWidth=2;paint.strokeStyle='#f3faf8bd';paint.stroke();
+  paint.setLineDash([]);
+  paint.fillStyle='#3d5669a0';paint.font='900 21px system-ui';paint.textAlign='center';
+  paint.fillText(String(index+1).padStart(2,'0'),center,mid+7);
+  if(room.id==='assembly') {
+    for(const [text,dx,dy] of [['◀ 발전',-119,7],['관제 ▶',119,7],['휴게실 ▼',0,89]]) {
+      paint.font='bold 13px system-ui';paint.fillStyle='#365a72';
+      paint.fillText(text,center+dx,mid+dy);
+    }
+  }
   paint.restore();
-  const badgeWidth=paint.measureText(r.name).width+25;
-  const badgeX=r.x-badgeWidth/2,badgeY=y+h-38;
-  paint.fillStyle='#352e27';
-  paint.beginPath();paint.roundRect(badgeX,badgeY,badgeWidth,22,5);paint.fill();
-  paint.strokeStyle='#a89772';
-  paint.lineWidth=1.2;
-  paint.stroke();
-  paint.fillStyle='#fbebc8';
-  paint.fillText(r.name,r.x,badgeY+15);
 }
 
 function drawFacility() {
-  paint.fillStyle='#1b1b19';
-  paint.fillRect(0,0,W,H);
-  paint.save();
-  paint.clip(floor,'evenodd');
-  paint.fillStyle='#535651';
-  paint.fillRect(0,0,W,H);
-  if(source.naturalWidth) {
-    const [x,y,w,h]=atlasPart(5);
-    const hall=document.createElement('canvas');
-    hall.width=420;hall.height=350;
-    hall.getContext('2d').drawImage(source,x,y,w,h,0,0,hall.width,hall.height);
-    paint.fillStyle=paint.createPattern(hall,'repeat');
-    paint.fillRect(0,0,W,H);
-    paint.fillStyle='#29262234';
-    paint.fillRect(0,0,W,H);
-  }
-  paint.textAlign='center';
-  paint.font='800 14px system-ui';
-  rooms.forEach(roomArt);
-  paint.restore();
-
-  paint.lineCap='round';
+  paint.fillStyle='#101725';paint.fillRect(0,0,W,H);
   paint.lineJoin='round';
-  paint.lineWidth=15;paint.strokeStyle='#282521';paint.stroke(floor);
-  paint.lineWidth=9;paint.strokeStyle='#8d826e';paint.stroke(floor);
-  paint.lineWidth=2;paint.strokeStyle='#ceba8f79';paint.stroke(floor);
+  paint.save();
+  paint.translate(0,-10);
+  paint.strokeStyle='#080f1a';paint.lineWidth=31;paint.stroke(floor);
+  paint.strokeStyle='#425973';paint.lineWidth=24;paint.stroke(floor);
+  paint.strokeStyle='#94acbd';paint.lineWidth=12;paint.stroke(floor);
+  paint.restore();
+  paint.save();paint.clip(floor,'evenodd');
+  paint.fillStyle='#728695';paint.fillRect(0,0,W,H);
+  for(let y=0;y<ROWS;y++) for(let x=0;x<COLS;x++) {
+    if(!openTile(x,y)) continue;
+    const X=x*TILE,Y=y*TILE;
+    if(!openTile(x,y-1)) stripe(X,Y+8,TILE,3,'#f9cf69');
+    if(!openTile(x,y+1)) stripe(X,Y+TILE-11,TILE,3,'#f9cf69');
+    if(!openTile(x-1,y)) stripe(X+8,Y,3,TILE,'#f9cf69');
+    if(!openTile(x+1,y)) stripe(X+TILE-11,Y,3,TILE,'#f9cf69');
+    if(x%2===0) stripe(X,Y,1,TILE,'#34465955');
+    if(y%2===0) stripe(X,Y,TILE,1,'#34465955');
+  }
+  rooms.forEach(labRoom);
+  paint.lineWidth=19;paint.strokeStyle='#14253844';paint.stroke(floor);
+  paint.restore();
+  paint.lineWidth=8;paint.strokeStyle=ink;paint.stroke(floor);
+  paint.lineWidth=3;paint.strokeStyle='#7390a5';paint.stroke(floor);
+  rooms.forEach(room=>drawBench(paint,room));
 }
-
+export function drawBench(ctx,room) {
+  const index=rooms.indexOf(room);
+  const {x,y,w,h}=room.bench;
+  ctx.save();
+  ctx.fillStyle='#142132';ctx.beginPath();ctx.roundRect(x-4,y-16,w+8,h+22,7);ctx.fill();
+  ctx.fillStyle='#4a657f';ctx.fillRect(x,y-14,w,h+16);
+  if(props.naturalWidth) {
+    const sx=index%4*225,sy=Math.floor(index/4)*220;
+    ctx.drawImage(props,sx,sy,225,220,x-3,y-26,w+6,h+28);
+  }
+  ctx.fillStyle='#ffda53';ctx.fillRect(x+w/2-13,y+h+1,26,3);
+  ctx.restore();
+}
 drawFacility();
-source.addEventListener('load',()=>{prepareFurnishings();drawFacility();});
-source.src=new URL('../assets/facility.webp',import.meta.url).href;
+props.onload=drawFacility;
+props.src=new URL('../assets/lab.webp',import.meta.url).href;
 
 const frameWidth=92,frameHeight=104;
 const sprite=new Image();

@@ -1,4 +1,4 @@
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 export const BROKERS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
@@ -12,5 +12,5 @@ export const SABOTAGE = {
   camera:{ name:'보안 중단', cost:6, area:'security' },
   radio:{ name:'관제 교란', cost:6, area:'comms' },
 };
-export const SPEED=176, ROUND=420, TICK=50, MIN=4, MAX=10, GRACE=25;
+export const SPEED=228, ROUND=420, TICK=50, MIN=4, MAX=10, GRACE=25;
 export const MEETING={ brief:5, talk:60, vote:15, recap:5 };

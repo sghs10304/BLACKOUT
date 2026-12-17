@@ -1,7 +1,7 @@
 import { TILE,rooms,doors,trace,move,spawn } from './map.js';
 import { COLORS,SPEED } from './config.js';
 
-import { W,H,art,engineer } from './art.js';
+import { W,H,art,engineer,drawBench } from './art.js';
 
 function player(ctx,p,x,y,time,quality,myId) {
   const color=COLORS[p.color]||'#e8eff3';
@@ -83,6 +83,9 @@ export class View {
   }
 
   drawGame(ctx,s,w,h,dt,now) {
+    const zoom=Math.min(1.5,Math.max(1,h/510));
+    ctx.save();ctx.scale(zoom,zoom);
+    w/=zoom;h/=zoom;
     const myself=s.players.find(p=>p.id===s.self.id);
     const ghost=s.self.isolated;
     const input=this.keys();
@@ -106,7 +109,7 @@ export class View {
     const regionW=Math.min(W-offsetX,w+Math.min(0,cameraX)),regionH=Math.min(H-offsetY,h+Math.min(0,cameraY));
     ctx.save();ctx.translate(-cameraX,-cameraY);
     if(regionW>0&&regionH>0) ctx.drawImage(art,offsetX,offsetY,regionW,regionH,offsetX,offsetY,regionW,regionH);
-    ctx.fillStyle=s.power<=0?'#0d101be6':s.power<=25?'#261711ae':'#1d1c1963';
+    ctx.fillStyle=s.power<=0?'#080e19fa':s.power<=25?'#0c111ff2':'#0b1425d9';
     ctx.fillRect(cameraX,cameraY,w,h);
     ctx.save();
     const r=ghost?235:s.range||100;
@@ -125,11 +128,30 @@ export class View {
       ctx.fillStyle=s.power<=0?'#57442543':'#6b302939';
       ctx.fillRect(cameraX,cameraY,w,h);
     }
-    if(s.closed) for(const d of doors){
-      ctx.fillStyle='#dd9569';
-      ctx.fillRect((d.x+.39)*TILE,d.y*TILE,5,(d.b-d.y+1)*TILE);
-      ctx.fillStyle='#5b4c39';
-      for(let i=d.y;i<=d.b;i++)ctx.fillRect(d.x*TILE,i*TILE+10,TILE,3);
+    const light=ctx.createRadialGradient(pos.x,pos.y,r*.55,pos.x,pos.y,r);
+    light.addColorStop(0,'#0b142500');
+    light.addColorStop(1,'#0b1425bb');
+    ctx.fillStyle=light;
+    ctx.fillRect(pos.x-r,pos.y-r,2*r,2*r);
+    ctx.restore();
+    for(const room of rooms) {
+      const b=room.bench;
+      const x=b.x+b.w/2,y=b.y+b.h+2;
+      if(Math.hypot(pos.x-x,pos.y-y)>r || !trace(pos.x,pos.y,x,y,s.closed)[2]) continue;
+      drawBench(ctx,room);
+      if(s.self.tasks?.includes(room.id)||s.event?.area===room.id) {
+        ctx.save();
+        ctx.strokeStyle=s.event?.area===room.id?'#ff745c':'#ffe26b';
+        ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(b.x-5,b.y-19,b.w+10,b.h+26,8);ctx.stroke();
+        ctx.restore();
+      }
+    }
+    if(s.closed) for(const d of doors) {
+      const x=d.x*TILE,y=d.y*TILE;
+      if(Math.hypot(pos.x-x,pos.y-y)>r+32) continue;
+      ctx.fillStyle='#273348';ctx.fillRect(x,y,TILE,TILE*2);
+      ctx.fillStyle='#f6825c';
+      for(let i=0;i<5;i++)ctx.fillRect(x+4,y+5+10*i,TILE-8,4);
     }
     const visible=s.players.slice().sort((a,b)=>(a.y||0)-(b.y||0));
     for(const p of visible) {
@@ -139,19 +161,25 @@ export class View {
         player(ctx,{...p,angle:this.facing||0,walk:!!(input.x||input.y)},pos.x,pos.y,now,this.quality,s.self.id);
         continue;
       }
+      const dx=p.x-pos.x,dy=p.y-pos.y;
+      const distance=Math.hypot(dx,dy);
+      const forward=(dx*this.look[0]+dy*this.look[1])/(distance||1);
+      const reach=s.power<=0&&!ghost?r*(.5+.5*Math.max(0,forward)):r;
+      if(distance>reach || !trace(pos.x,pos.y,p.x,p.y,s.closed)[2]) continue;
       let visual=this.remote.get(p.id);
       if(!visual){visual={x:p.x,y:p.y};this.remote.set(p.id,visual);}
       const dist=Math.hypot(p.x-visual.x,p.y-visual.y);
       const alpha=dist>95?1:Math.min(1,dt*15);
       visual.x+=(p.x-visual.x)*alpha;visual.y+=(p.y-visual.y)*alpha;
       if(Math.abs(Math.cos(p.angle||0))>.25) visual.facing=p.angle;
+      if(!trace(pos.x,pos.y,visual.x,visual.y,s.closed)[2]) continue;
       player(ctx,{...p,angle:visual.facing,walk:dist>1.8},visual.x,visual.y,now,this.quality,s.self.id);
     }
     ctx.restore();ctx.restore();
   }
 }
 
-export function minimap(canvas,point=null,feed=null) {
+export function minimap(canvas,point=null,feed=null,tasks=[],closed=false) {
   const ctx=canvas.getContext('2d');
   const width=canvas.width,height=canvas.height;
   ctx.fillStyle='#090f17';ctx.fillRect(0,0,width,height);
@@ -163,15 +191,18 @@ export function minimap(canvas,point=null,feed=null) {
     return;
   }
   ctx.drawImage(art,0,0,width,height);
-  ctx.font='600 13px system-ui';ctx.textAlign='center';
+  if(closed) for(const d of doors) {
+    ctx.fillStyle='#ff6656';ctx.fillRect(d.x*TILE/W*width,d.y*TILE/H*height,10,2*TILE/H*height);
+  }
+  ctx.font='700 14px system-ui';ctx.textAlign='center';
   for(const r of rooms){
-    const x=r.x/W*width,y=r.y/H*height;
+    const x=r.x/W*width,y=(r.y+27)/H*height;
     const nameWidth=ctx.measureText(r.name).width;
     ctx.fillStyle='#08101ce8';ctx.fillRect(x-nameWidth/2-4,y-11,nameWidth+8,17);
-    ctx.fillStyle='#e5eff6';ctx.fillText(r.name,x,y+2);
+    ctx.fillStyle=tasks.includes(r.id)?'#ffe16c':'#e5eff6';ctx.fillText(r.name,x,y+2);
   }
   if(point?.x!==undefined){
-    ctx.strokeStyle='#102027';ctx.lineWidth=2;ctx.fillStyle='#89f6df';
+    ctx.strokeStyle='#102027';ctx.lineWidth=2;ctx.fillStyle='#38ffbc';
     ctx.beginPath();ctx.arc(point.x/W*width,point.y/H*height,5,0,Math.PI*2);ctx.fill();ctx.stroke();
   }
 }

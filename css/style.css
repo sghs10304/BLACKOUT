@@ -170,23 +170,13 @@ dialog:has(.map) {width:min(900px,calc(100vw - 1rem))}
 dialog>header {display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #7b6448;padding-bottom:.65rem;margin-bottom:.8rem}
 dialog h2 {font-size:1.18rem;margin:0}
 dialog>header button {padding:.32rem .6rem}
-.dialog-actions,.task-inputs {display:flex;flex-wrap:wrap;gap:.45rem}
+.dialog-actions {display:flex;flex-wrap:wrap;gap:.45rem}
 .dialog-actions button[aria-pressed="true"] {color:var(--accent);border-color:var(--accent)}
 .option-grid {display:grid;gap:.65rem}
 .option-grid label {display:flex;justify-content:space-between;align-items:center;gap:.6rem}
 textarea {width:100%;min-height:8rem;resize:vertical}
 .map {display:block;width:100%;object-fit:contain;max-height:75dvh;background:#22201a}
-.task-cues {display:flex;gap:.4rem;margin:.75rem 0;min-height:2.75rem;flex-wrap:wrap}
-.cue,.task-inputs button[data-symbol] {border:1px solid currentColor;color:var(--cue);display:grid;place-items:center;width:2.45rem;height:2.45rem;background:#211e1a;border-radius:6px;font-weight:850}
-.cue.done {opacity:.4}
-.task-inputs .wide {margin-left:auto}
-.dial {width:160px;height:160px;display:block;margin:.7rem auto 1rem}
 .camera-feed {display:block;width:100%;border:1px solid var(--line);margin:.6rem 0}
-.wires {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;margin:1rem 0}
-.wire-side {display:grid;gap:.35rem}
-.wire-side button {color:var(--cue);border-color:var(--cue);font-weight:800}
-.wire-side button[aria-pressed="true"] {background:#634e37;outline:2px solid var(--cue)}
-.wire-arrow {color:var(--muted)}
 @media(max-width:800px) {
   .meeting-grid {grid-template-columns:1fr 1.3fr}
   .meeting-grid .evidence {grid-column:1/-1}
@@ -211,3 +201,51 @@ textarea {width:100%;min-height:8rem;resize:vertical}
   .tagline {margin-block:.5rem 1rem}
   .version {position:static;justify-self:start;margin-top:.6rem}
 }
+
+/* 연구소 현장 장비 */
+#hud,.screen,dialog,.home {
+  --ink:#101827;--shell:#27394f;--steel:#38526b;--text:#f6fbff;--muted:#c5d4e3;
+  --cream:#eff9ff;--accent:#ffcd5f;--pressed:0 3px 0 #0a1422;
+}
+.home {background:linear-gradient(90deg,#101b2b 0%,#112136f5 32%,#10203765 88%)}
+.home #connect input,dialog input,dialog textarea,dialog select,.screen input,.screen select {background:#101e30;border-color:#546d87}
+.screen {background:#101d30df}
+.screen .panel,dialog {background:#263c53;border:3px solid #7089a3}
+.screen .player-card,.screen .vote-player {background:#172b41;color:white;border-color:#526e8c}
+.screen .player-card small,.screen .muted {color:#c9ddec}
+.meeting-title {border-color:#101927;background:#ffca63;color:#152137}
+.meeting .panel,.meeting .message b,.meeting .log-entry time {color:#eef9ff}
+.meeting .panel h2 {border-color:#607e98}
+.meeting #chat-form input {color:#eaf6ff;background:#16283b;border-color:#70869e}
+.meeting #chat-form input::placeholder {color:#9bafc2}
+#votes button:hover {background:#405b74}
+.top-hud,.hud-tools button,.alert,.interact-label {background:#1b2c43ed;border-color:#8198ae}
+.objectives {background:#15283cdb;border:1px solid #7895ab;color:#e8f1ff;font-size:14px}
+.objectives strong {color:#73e6cc;border-color:#607b97}
+.objectives .sab {color:#ffa182}
+#missions>div::before {color:#ffce71}
+.action-bar button {border-radius:18px;background:#e3eff5;border:3px solid #122238;min-width:74px;padding:.6rem}
+.action-bar button:disabled {background:#657584;color:white}
+.current {color:#fff}
+.instrument {background:#101e30;border-radius:12px;border:2px solid #0a1421;padding:14px}
+.readback {text-align:center;color:#bfebff;font-weight:700;min-height:2em}
+.task-progress {text-align:center;color:#8cf4cd;font-weight:800;margin-top:12px}
+.record,.pads,.valves,.patchboard {display:flex;align-items:center;justify-content:center;gap:10px}
+.record {padding:12px 0 18px}
+.slot {display:grid;place-items:center;width:42px;height:46px;background:#08121e;border:2px solid #465c72;border-radius:8px;font-size:23px}
+.pads {display:grid;grid-template-columns:repeat(2,minmax(70px,120px))}
+.pad,.jack {color:var(--tone);border:3px solid var(--tone);background:#243549;font-size:25px;border-radius:14px}
+.pad {height:68px}
+.replay {display:block;margin:16px auto 0}
+.patchboard {position:relative;justify-content:space-between;gap:0}
+.leads {position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
+.jacks {position:relative;display:grid;gap:9px}
+.jack {padding:0;width:52px;height:48px;touch-action:none}
+.jack.chosen {background:var(--tone);color:#112035}
+.jack:disabled {opacity:1;background:var(--tone);color:#122035}
+.valves {flex-direction:column;align-items:stretch;gap:14px}
+.valve {display:grid;grid-template-columns:1fr auto;padding:12px;background:#20364d;border-radius:9px;border:2px solid #40546c}
+.valve output {color:#ffcd5f;font-weight:800}
+.valve.matched {border-color:#50d8b7}
+.valve.matched output {color:#50d8b7}
+.valve input[type=range] {grid-column:1/-1;width:100%;height:32px;margin:5px 0 0;padding:0 8px;accent-color:#5be8cd;cursor:grab;background:linear-gradient(to right,transparent calc(var(--target) - 3px),#ffd571 calc(var(--target) - 3px) calc(var(--target) + 3px),transparent calc(var(--target) + 3px)) content-box}
